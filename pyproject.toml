@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fast-blender-mcp"
+version = "0.1.0"
+description = "Persistent headless Blender MCP with mesh diagnostics and optional accelerated solid modeling"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-2.0-or-later"
+dependencies = ["mcp>=1.29,<2", "Pillow>=10.1"]
+
+[project.scripts]
+fast-blender-mcp = "fast_blender_mcp.server:main"
+
+[project.urls]
+Repository = "https://github.com/nodetool-ai/fast-blender-mcp"
