@@ -54,6 +54,7 @@ def call(op, **args):
                     "--python",
                     str(Path(__file__).with_name("worker.py").resolve()),
                 ],
+                env={**os.environ, "FAST_BLENDER_HOST_PYTHON": sys.executable},
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 text=True,
@@ -86,7 +87,7 @@ def close():
 @app.tool()
 def execute(code: str, revision: int | None = None) -> dict:
     """Run trusted unrestricted Blender Python in one batch. bpy is available.
-    With optional manifold3d, batch solid cuts via: from solids import box,cylinder
+    Batch solid cuts (first import auto-installs Manifold via uv): from solids import box,cylinder
     result=box(6,4,1).cut(cylinder(.3,2),[(-1,0,0),(1,0,0)]).commit("Plate")
     Assign JSON data to result. Variables persist. Errors can leave partial edits."""
     return call("execute", code=code, revision=revision)

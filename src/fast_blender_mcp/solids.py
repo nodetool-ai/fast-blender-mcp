@@ -2,16 +2,14 @@
 """Deferred Z-aligned solid cuts. Loaded only when requested."""
 
 import math
-import os
-import sys
 
 import bmesh
 import bpy
 import numpy as np
 
-if os.getenv("BLENDER_SOLIDS_PATH"):
-    sys.path.insert(0, os.environ["BLENDER_SOLIDS_PATH"])
-import manifold3d as m
+from optimizer import load_manifold
+
+m = load_manifold()
 
 
 def positive(*values):

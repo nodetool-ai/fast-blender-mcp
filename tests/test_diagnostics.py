@@ -93,7 +93,7 @@ result=snapshot()
         assert (await run("execute", code="result=snapshot()"))["result"] == setup[
             "result"
         ]
-        if os.getenv("BLENDER_SOLIDS_PATH"):
+        if os.getenv("BLENDER_SOLIDS_AUTO") != "0" or os.getenv("BLENDER_SOLIDS_PATH"):
             solid = await run(
                 "execute",
                 code="""

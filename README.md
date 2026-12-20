@@ -7,7 +7,13 @@ editable projects. No add-on or custom Blender build is required.
 
 ## Quick start
 
-Install Blender and uv, then configure your local MCP client for stdio.
+Install Blender and uv, then launch the stdio server with one command.
+
+```sh
+uvx --from git+https://github.com/nodetool-ai/fast-blender-mcp.git fast-blender-mcp
+```
+
+For an MCP client, use the equivalent configuration below.
 Only connect trusted agents. The server allows unrestricted Python execution.
 
 ```json
@@ -20,8 +26,7 @@ Only connect trusted agents. The server allows unrestricted Python execution.
 The launcher searches PATH and common macOS and Windows install locations.
 Set `BLENDER` to an absolute executable path to override discovery. Set
 `BLENDER_OUTPUT` to an existing directory for saves (default working directory).
-The optional solid optimizer needs a separate Manifold installation inside
-Blender's Python environment. See [accelerated solid modeling](#accelerated-solid-modeling).
+The first import of `solids` automatically installs the optimizer via uv. See [accelerated solid modeling](#accelerated-solid-modeling).
 
 For a local install and tests, run these commands from the repository root.
 The benchmarks also require Blender on PATH or an explicit BLENDER setting.
@@ -30,6 +35,7 @@ The benchmarks also require Blender on PATH or an explicit BLENDER setting.
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
+python tests/test_optimizer.py
 python tests/test_diagnostics.py
 python benchmarks/bench.py
 ```
@@ -92,12 +98,18 @@ initialization. Preview times include PNG transfer. No inference time included.
 
 ## Accelerated solid modeling
 
-Install manifold3d 3.5.2 for Blender's embedded Python ABI. This example
-uses the Linux Blender 4.3.2 distro build with Python 3.13 and bundled NumPy.
-Check sys.version in your Blender first. Set BLENDER_SOLIDS_PATH in the MCP
-client environment to that absolute package directory.
+On first use, the Blender worker asks uv to install the prebuilt
+`manifold3d==3.5.2` wheel for Blender's embedded Python into a per-user
+cache. Blender's installation and the server environment stay unchanged.
+The cache key includes the Python ABI, platform, architecture and Manifold
+version. Subsequent sessions can reuse it offline. Initial download time
+is excluded from the warm benchmarks.
 
-    python3 -m pip install --target /tmp/m313 --only-binary=:all: --python-version 3.13 --no-deps manifold3d==3.5.2
+The first import requires uv and a compatible wheel from your configured
+index or uv cache. If unavailable, the import fails and ordinary bpy calls
+remain usable. Set `BLENDER_SOLIDS_AUTO=0` to skip automatic setup and
+use Blender's Python import path. An explicit `BLENDER_SOLIDS_PATH`
+takes priority and should point to a compatible preinstalled wheel directory.
 
 In execute, request a batch explicitly. Existing bpy scripts are unaffected.
 
@@ -120,7 +132,7 @@ outside this API. Use regular bpy for those.
 To reproduce the warm comparison with native Sculta 0.4.7 and the fixtures at
 wrong-nebula/sculta bdf85539a2b458ba50e2acd92ec8a15d3bbc048b:
 
-    BLENDER_SOLIDS_PATH=/tmp/m313 python3 benchmarks/compare.py /absolute/path/sculta-mcp /path/to/sculta
+    python3 benchmarks/compare.py /absolute/path/sculta-mcp /path/to/sculta
 
 Both MCP sessions persist. Each sample times one SDK call, rotating order,
 one warmup plus nine trials. Blender clears the previous test object and
@@ -161,8 +173,7 @@ surfaces. Check the named mesh's geometry report for boundary edges
 These checks do not detect self-intersections.
 
 Run `python3 tests/test_diagnostics.py` for MCP image, topology, cleanup and
-latency checks. Set BLENDER_SOLIDS_PATH as above to include the perforated
-plate test. Sheet timing uses a beveled cube, one warmup, five calls and
+latency checks. The perforated plate test runs by default. Sheet timing uses a beveled cube, one warmup, five calls and
 includes image assembly and transport. No model is involved.
 
 ## License and origin
