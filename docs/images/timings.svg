@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="460" viewBox="0 0 1040 460" role="img" aria-labelledby="title">
+<title id="title">Median warm MCP call in milliseconds, lower is faster</title>
+<rect width="1040" height="460" rx="14" fill="#141e2a"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#f3f6fa">
+<text x="34" y="46" font-size="24" font-weight="bold">Median call time (ms)</text>
+<g font-size="18"><circle cx="548" cy="39" r="7" fill="#ff8644"/><text x="564" y="45">Fast Blender MCP</text>
+<circle cx="801" cy="39" r="7" fill="#91b3da"/><text x="817" y="45">Sculta 0.4.7</text></g>
+<path d="M34 68H1006" stroke="#304050"/><text x="34" y="116" font-size="21">Slots and bores</text>
+<rect x="250" y="80" width="44.31" height="22" rx="4" fill="#ff8644"/><text x="308.31" y="98" font-size="19">10.07</text>
+<rect x="250" y="112" width="105.06" height="22" rx="4" fill="#91b3da"/><text x="369.06" y="130" font-size="19">23.88</text>
+<path d="M34 162H1006" stroke="#304050"/><text x="34" y="210" font-size="21">Plate · 20 holes</text>
+<rect x="250" y="174" width="32.45" height="22" rx="4" fill="#ff8644"/><text x="296.45" y="192" font-size="19">7.38</text>
+<rect x="250" y="206" width="161.03" height="22" rx="4" fill="#91b3da"/><text x="425.03" y="224" font-size="19">36.60</text>
+<path d="M34 256H1006" stroke="#304050"/><text x="34" y="304" font-size="21">Plate · 100 holes</text>
+<rect x="250" y="268" width="105.16" height="22" rx="4" fill="#ff8644"/><text x="369.16" y="286" font-size="19">23.90</text>
+<rect x="250" y="300" width="664.53" height="22" rx="4" fill="#91b3da"/><text x="928.53" y="318" font-size="19">151.03</text>
+<path d="M34 350H1006" stroke="#304050"/><text x="34" y="398" font-size="21">Flange · 72 holes</text>
+<rect x="250" y="362" width="106.08" height="22" rx="4" fill="#ff8644"/><text x="370.08" y="380" font-size="19">24.11</text>
+<rect x="250" y="394" width="595.58" height="22" rx="4" fill="#91b3da"/><text x="859.58" y="412" font-size="19">135.36</text>
+</g></svg>
