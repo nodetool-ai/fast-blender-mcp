@@ -150,5 +150,6 @@ def clear_test():
         )
 
 
-with tempfile.TemporaryDirectory() as folder:
-    asyncio.run(main(folder))
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder:
+        asyncio.run(main(folder))

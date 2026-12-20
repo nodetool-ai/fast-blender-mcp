@@ -4,7 +4,7 @@
 
 Build a scene with Python, inspect the mesh, render it and save an editable `.blend` file. Blender stays open in the background between calls. No add-on or custom build required.
 
-[Quick start](#quick-start) · [Rotor example](#build-the-rotor) · [Visual checks](#visual-checks) · [Benchmarks](#benchmarks) · [Solid modeling](#accelerated-solid-modeling)
+[Quick start](#quick-start) · [Rotor example](#build-the-rotor) · [Visual checks](#visual-checks) · [Render comparison](#do-the-renders-match) · [Benchmarks](#benchmarks) · [Solid modeling](#accelerated-solid-modeling)
 
 ## Quick start
 
@@ -81,6 +81,57 @@ preview remains available for full scenes. Red can be intentional on open
 surfaces. Check the named mesh's geometry report for boundary edges
 (included in non-manifold edges) and inconsistent winding on shared edges.
 These checks do not detect self-intersections.
+
+</details>
+
+## Do the renders match?
+
+We built each part three ways in one Blender session. Blender Exact and Blender Fast each used a single Boolean modifier with a combined cutter. Fast Blender MCP used the [optimized solid recipe](#accelerated-solid-modeling). All three used the same Cycles camera, lighting, material and seed.
+
+[![Four pairs of angled Cycles renders showing a slotted block, two perforated plates and a flange. Top-view masks overlap apart from one pixel on the flange.](docs/images/proof.jpg)](docs/images/proof.jpg)
+
+The right column compares the top views. Mint marks shared material, dark areas show background or holes, and pink marks disagreement. We enlarged the single differing pixel on the flange so you can see it. Shallow grooves remain solid in this view.
+
+**Seven of eight silhouettes matched Blender Exact pixel for pixel.** The eighth matched at 99.9987% intersection over union. The largest mean absolute RGB error was 0.00082% of full scale across the part. All four meshes passed volume, edge and Euler characteristic checks.
+
+### How long until the agent gets a PNG?
+
+Median time from sending the modeling code to receiving the angled 512 × 384 PNG, including mesh validation, Cycles rendering and MCP transfer. Lower is faster.
+
+| Part | Blender Exact | Blender Fast | Fast Blender MCP | Speedup vs Blender Fast |
+| --- | ---: | ---: | ---: | ---: |
+| 20 slots and 10 bores | 247.3 ms | 177.7 ms | 176.8 ms | ~1.0× |
+| 20-hole plate | 244.2 ms | 180.0 ms | 132.7 ms | 1.36× |
+| 100-hole plate | 738.7 ms | 450.8 ms | 191.9 ms | 2.35× |
+| 72-hole flange | 597.2 ms | 321.7 ms | 177.7 ms | 1.81× |
+
+The savings come from building the mesh. On the 100-hole plate the median build fell from 276.8 to 31.3 ms versus Blender Fast. Both paths still pay for Cycles. The slotted block requires full 3D cuts and finished in a virtual tie.
+
+### Would the test catch a missing hole?
+
+We deliberately left out one of the 100 cutters. The top view below zooms in on the defect. The test flagged 80 changed pixels, and the mesh's Euler characteristic changed from −198 to −196.
+
+![Close-ups of a correct plate, an intentionally missing hole, and the 80 changed pixels highlighted in pink](docs/images/defect.jpg)
+
+<details>
+<summary>Reproduce the render comparison and missing-hole test</summary>
+
+After installing the package locally, run these commands from the repository root with Blender 4.3.2 and uv available.
+
+```sh
+python benchmarks/render_check.py
+python benchmarks/missing_hole.py
+```
+
+[Measured samples and image metrics](benchmarks/render-linux.jsonl) · [Blender scene](benchmarks/render_scene.py) · [MCP runner](benchmarks/render_check.py) · [Negative control](benchmarks/missing_hole.py)
+
+Each solver gets one warmup and six timed runs per part in rotating order. The runner times two successive MCP calls, `execute` and `preview`. Timing pairs in the JSON file are cumulative milliseconds to build and to receive the image. Worker startup, one-time imports, setup, model inference, file writes and image comparisons are excluded.
+
+The runner saves 24 original PNGs under `render-results/`. It compares the final angled frame and an extra untimed top view at four samples per pixel. The README shows resized JPEGs. Measurements use the original PNGs. Top views in the illustrations are rotated 180° for alignment.
+
+Alpha ≥128 defines the silhouette. We require at least 99.99% overlap and at most 0.1% mean absolute RGB error over the union of foreground pixels, with each image zeroed outside its own mask. Each timed build also checks signed volume against the polygonal recipe within 0.001%, oriented manifold edges and the expected Euler characteristic. Two views and these checks cannot rule out every internal defect.
+
+Both native solvers run through the same MCP server. This comparison isolates geometry choices. The separate Sculta benchmark below measures modeling only.
 
 </details>
 
