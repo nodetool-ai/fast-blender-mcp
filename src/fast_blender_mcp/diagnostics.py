@@ -42,7 +42,8 @@ def topology(obj):
 
 
 def shader(mat, mode, radius):
-    mat.use_nodes = True
+    if bpy.app.version < (5, 0, 0):
+        mat.use_nodes = True
     tree = mat.node_tree
     tree.nodes.clear()
 
@@ -112,7 +113,16 @@ def preview(mode, view, target, width, samples):
     try:
         scene = keep(bpy.data.scenes.new("Inspection"))
         scene.world = keep(bpy.data.worlds.new("Background"))
-        scene.world.color = (0.008, 0.012, 0.02)
+        if bpy.app.version < (5, 0, 0):
+            scene.world.use_nodes = False
+            scene.world.color = (0.008, 0.012, 0.02)
+        else:
+            scene.world.node_tree.nodes["Background"].inputs[0].default_value = (
+                0.008,
+                0.012,
+                0.02,
+                1,
+            )
         scene.view_settings.view_transform = "Standard"
         mat = keep(bpy.data.materials.new("Inspection"))
         points = []

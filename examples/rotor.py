@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Run via execute in a fresh factory scene. Preview with the active camera."""
+
 from math import cos, sin, tau
 
 from mathutils import Vector
@@ -11,13 +12,16 @@ bpy.data.objects.remove(bpy.data.objects["Light"], do_unlink=True)
 
 
 def circle(radius, count):
-    return [(radius * cos(tau*i/count), radius * sin(tau*i/count), 0)
-            for i in range(count)]
+    return [
+        (radius * cos(tau * i / count), radius * sin(tau * i / count), 0)
+        for i in range(count)
+    ]
 
 
 def finish(obj, color, metal, width):
     mat = bpy.data.materials.new(obj.name)
-    mat.use_nodes = True
+    if bpy.app.version < (5, 0, 0):
+        mat.use_nodes = True
     shader = mat.node_tree.nodes.get("Principled BSDF")
     shader.inputs["Base Color"].default_value = (*color, 1)
     shader.inputs["Metallic"].default_value = metal
@@ -57,19 +61,28 @@ ring("Base", 2.32, 0.74, 0.44, 0.22, graphite, mounts)
 ring("Rim", 2.33, 2.24, 0.06, 0.22, orange, width=0.009)
 ring("Spacer", 1.77, 0.74, 0.27, 0.72, steel, [(1.42, 36, 0.1)])
 ring("Core", 1.2, 0.74, 0.72, 1.2, graphite)
-result = ring("Rotor", 2.32, 0.89, 0.4, 1.77, orange,
-              mounts + [(1.36, 24, 0.115)])
+result = ring("Rotor", 2.32, 0.89, 0.4, 1.77, orange, mounts + [(1.36, 24, 0.115)])
 ring("Bearing", 0.86, 0.54, 0.55, 1.99, steel)
 ring("Seal", 0.76, 0.59, 0.04, 2.27, graphite, width=0.008)
 
 bpy.ops.mesh.primitive_plane_add(size=200)
 finish(bpy.context.object, (0.013, 0.022, 0.038), 0.12, 0)
-scene.world.color = (0.15, 0.15, 0.15)
-scene.world.use_nodes = False
+if bpy.app.version < (5, 0, 0):
+    scene.world.use_nodes = False
+    scene.world.color = (0.15, 0.15, 0.15)
+else:
+    scene.world.node_tree.nodes["Background"].inputs[0].default_value = (
+        0.15,
+        0.15,
+        0.15,
+        1,
+    )
 
 
 def aim(obj, point):
-    obj.rotation_euler = (Vector(point) - obj.location).to_track_quat("-Z", "Y").to_euler()
+    obj.rotation_euler = (
+        (Vector(point) - obj.location).to_track_quat("-Z", "Y").to_euler()
+    )
 
 
 for pos, energy, size, tint in [

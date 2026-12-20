@@ -75,7 +75,14 @@ bpy.context.scene.frame_set(1)""",
             await client.call_tool("save_blend", {"filename": "hero.blend"})
         ).isError
         await run("setup", "execute", code=(root / "plate.py").read_text())
-        for solver, n in [("FAST", 20), ("EXACT", 20), ("FAST", 100), ("EXACT", 100)]:
+        solvers = (
+            await run(
+                "solvers",
+                "execute",
+                code='result=bpy.types.BooleanModifier.bl_rna.properties["solver"].enum_items.keys()',
+            )
+        )["result"]
+        for solver, n in [(s, count) for count in (20, 100) for s in solvers]:
             checks = []
             for i in range(8):
                 r = await run(
@@ -101,9 +108,7 @@ bpy.context.scene.frame_set(1)""",
     for k, v in stats.items():
         print(
             k,
-            round(
-                statistics.median(v[1:] if k.startswith(("FAST", "EXACT")) else v), 3
-            ),
+            round(statistics.median(v[1:] if k.startswith(tuple(solvers)) else v), 3),
             [round(x, 2) for x in v],
         )
 

@@ -8,6 +8,8 @@ Build a scene with Python, inspect the mesh, render it and save an editable `.bl
 
 ## Quick start
 
+Tested with [Blender 5.3.1](https://www.blender.org/releases/5-3/) on Linux x86-64. Set `BLENDER` to the 5.3.1 executable if several versions are installed.
+
 Install [Blender](https://www.blender.org/download/) and [uv](https://docs.astral.sh/uv/), then launch the stdio server.
 
 ```sh
@@ -86,26 +88,26 @@ These checks do not detect self-intersections.
 
 ## Do the renders match?
 
-We built each part three ways in one Blender session. Blender Exact and Blender Fast each used a single Boolean modifier with a combined cutter. Fast Blender MCP used the [optimized solid recipe](#accelerated-solid-modeling). All three used the same Cycles camera, lighting, material and seed.
+We built each part four ways in one **Blender 5.3.1** session. Blender’s Exact, Float and Manifold solvers each used one Boolean modifier with a combined cutter. Fast Blender MCP used the [optimized solid recipe](#accelerated-solid-modeling). All four shared a Cycles camera, lighting, material and seed.
 
-[![Four pairs of angled Cycles renders showing a slotted block, two perforated plates and a flange. Top-view masks overlap apart from one pixel on the flange.](docs/images/proof.jpg)](docs/images/proof.jpg)
+[![Blender 5.3.1 Exact and optimized renders of a slotted block, two perforated plates and a flange with their top-view silhouette comparisons](docs/images/proof.jpg)](docs/images/proof.jpg)
 
-The right column compares the top views. Mint marks shared material, dark areas show background or holes, and pink marks disagreement. We enlarged the single differing pixel on the flange so you can see it. Shallow grooves remain solid in this view.
+The right column compares top-view silhouettes. Mint marks shared material, dark areas show background or holes, and pink marks differences enlarged for visibility. Shallow grooves remain solid in this view.
 
-**Seven of eight silhouettes matched Blender Exact pixel for pixel.** The eighth matched at 99.9987% intersection over union. The largest mean absolute RGB error was 0.00082% of full scale across the part. All four meshes passed volume, edge and Euler characteristic checks.
+**7 of 8 optimized silhouettes matched Blender Exact pixel for pixel.** The top view of the flange differed by one pixel. The minimum overlap was 99.99869% by intersection over union. The largest mean absolute RGB error was 0.00081% of full scale across the part. All four models passed volume, edge and Euler characteristic checks with every solver.
 
 ### How long until the agent gets a PNG?
 
 Median time from sending the modeling code to receiving the angled 512 × 384 PNG, including mesh validation, Cycles rendering and MCP transfer. Lower is faster.
 
-| Part | Blender Exact | Blender Fast | Fast Blender MCP | Speedup vs Blender Fast |
-| --- | ---: | ---: | ---: | ---: |
-| 20 slots and 10 bores | 247.3 ms | 177.7 ms | 176.8 ms | ~1.0× |
-| 20-hole plate | 244.2 ms | 180.0 ms | 132.7 ms | 1.36× |
-| 100-hole plate | 738.7 ms | 450.8 ms | 191.9 ms | 2.35× |
-| 72-hole flange | 597.2 ms | 321.7 ms | 177.7 ms | 1.81× |
+| Part | Exact | Float | Manifold | Fast Blender MCP | Speedup vs fastest native solver |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 20 slots and 10 bores | 247.1 ms | 162.5 ms | 168.6 ms | 153.7 ms | 1.06× |
+| 20-hole plate | 250.9 ms | 142.9 ms | 130.5 ms | 114.7 ms | 1.14× |
+| 100-hole plate | 840.2 ms | 426.4 ms | 228.5 ms | 158.2 ms | 1.44× |
+| 72-hole flange | 736.6 ms | 330.4 ms | 210.4 ms | 163.1 ms | 1.29× |
 
-The savings come from building the mesh. On the 100-hole plate the median build fell from 276.8 to 31.3 ms versus Blender Fast. Both paths still pay for Cycles. The slotted block requires full 3D cuts and finished in a virtual tie.
+On the 100-hole plate, Blender’s Manifold solver built the mesh in 71.5 ms. The optimized recipe took 30.0 ms by cutting the profile before extrusion. Both paths use Cycles for rendering. The smaller difference on the slotted block reflects its partial-depth cuts, which require 3D operations.
 
 ### Would the test catch a missing hole?
 
@@ -116,7 +118,7 @@ We deliberately left out one of the 100 cutters. The top view below zooms in on 
 <details>
 <summary>Reproduce the render comparison and missing-hole test</summary>
 
-After installing the package locally, run these commands from the repository root with Blender 4.3.2 and uv available.
+After installing the package locally, run these commands from the repository root with Blender 5.3.1 and uv available.
 
 ```sh
 python benchmarks/render_check.py
@@ -125,13 +127,13 @@ python benchmarks/missing_hole.py
 
 [Measured samples and image metrics](benchmarks/render-linux.jsonl) · [Blender scene](benchmarks/render_scene.py) · [MCP runner](benchmarks/render_check.py) · [Negative control](benchmarks/missing_hole.py)
 
-Each solver gets one warmup and six timed runs per part in rotating order. The runner times two successive MCP calls, `execute` and `preview`. Timing pairs in the JSON file are cumulative milliseconds to build and to receive the image. Worker startup, one-time imports, setup, model inference, file writes and image comparisons are excluded.
+Each solver gets one warmup and eight timed runs per part in rotating order. The runner times two successive MCP calls, `execute` and `preview`. Timing pairs in the JSON file are cumulative milliseconds to build and to receive the image. Worker startup, one-time imports, setup, model inference, file writes and image comparisons are excluded.
 
-The runner saves 24 original PNGs under `render-results/`. It compares the final angled frame and an extra untimed top view at four samples per pixel. The README shows resized JPEGs. Measurements use the original PNGs. Top views in the illustrations are rotated 180° for alignment.
+The runner saves 32 original PNGs under `render-results/`. It compares the final angled frame and an extra untimed top view at four samples per pixel. The README shows resized JPEGs. Measurements use the original PNGs. Top views in the illustrations are rotated 180° for alignment.
 
 Alpha ≥128 defines the silhouette. We require at least 99.99% overlap and at most 0.1% mean absolute RGB error over the union of foreground pixels, with each image zeroed outside its own mask. Each timed build also checks signed volume against the polygonal recipe within 0.001%, oriented manifold edges and the expected Euler characteristic. Two views and these checks cannot rule out every internal defect.
 
-Both native solvers run through the same MCP server. This comparison isolates geometry choices. The separate Sculta benchmark below measures modeling only.
+All three native solvers run through the same MCP server. This comparison isolates geometry choices. The separate Sculta benchmark below measures modeling only.
 
 </details>
 
@@ -139,15 +141,15 @@ Both native solvers run through the same MCP server. This comparison isolates ge
 
 | Transform edit | Scene inspection | Camera preview · 384 px | Diagnostic sheet · 768 px |
 | ---: | ---: | ---: | ---: |
-| **1.02 ms** | **0.97 ms** | **28 ms** | **158 ms** |
+| **1.10 ms** | **1.08 ms** | **22 ms** | **142 ms** |
 
-Warm median round trips on Linux x86-64 with Blender 4.3.2 and Python 3.12. The first inspection took 1.35 s including startup. Timings exclude model inference.
+Warm median round trips on Linux x86-64 with Blender 5.3.1 and Python 3.12. The first inspection took 440 ms including startup. Timings exclude model inference.
 
 ### Solid modeling performance
 
-![Median time in milliseconds for Fast Blender MCP versus Sculta. Slots and bores 10.07 vs 23.88, 20 holes 7.38 vs 36.60, 100 holes 23.90 vs 151.03, flange 24.11 vs 135.36.](docs/images/timings.svg)
+![Median time in milliseconds for Fast Blender MCP versus Sculta. Slots and bores 9.60 vs 24.27, 20 holes 6.84 vs 34.26, 100 holes 23.80 vs 150.85, flange 21.66 vs 129.34.](docs/images/timings.svg)
 
-The 100-hole plate took **23.90 ms** with the optimized recipe and **151.03 ms** with Sculta. These four workloads use explicit batched cuts. Results do not generalize to arbitrary Blender scripts. [Raw timings](benchmarks/solids-linux.jsonl) include the forced 3D baseline.
+The 100-hole plate took **23.80 ms** with the optimized recipe and **150.85 ms** with Sculta. These four workloads use explicit batched cuts. Results do not generalize to arbitrary Blender scripts. [Raw timings](benchmarks/solids-linux.jsonl) include the forced 3D baseline.
 
 <details>
 <summary>Reproduce the measurements and run the integration tests</summary>
@@ -169,8 +171,7 @@ saves, checks previews, and reopens the project in another Blender process.
 It translates Sculta's plate20_batch and plate100_batch into one combined
 32-sided cutter mesh per plate. Each timed tool call creates operands, evaluates
 one Boolean modifier, checks edge incidence, winding, genus and volume, and
-removes the test objects. Scripts are defined once before timing. The solver names
-are specific to Blender 4.3.2. The benchmark prints valid counts out of eight
+removes the test objects. Scripts are defined once before timing. The runner discovers the native Boolean solvers at runtime. The benchmark prints valid counts out of eight
 and medians in milliseconds (first Boolean attempt excluded). Only compare
 timings for valid runs. Cold inspection includes worker launch after MCP
 initialization. Preview times include PNG transfer. No inference time included.

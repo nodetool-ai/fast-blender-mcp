@@ -14,8 +14,16 @@ scene.render.resolution_y = 384
 scene.render.film_transparent = True
 scene.render.image_settings.color_mode = "RGBA"
 scene.render.image_settings.color_depth = "8"
-scene.world.use_nodes = False
-scene.world.color = (0.32, 0.41, 0.55)
+if bpy.app.version < (5, 0, 0):
+    scene.world.use_nodes = False
+    scene.world.color = (0.32, 0.41, 0.55)
+else:
+    scene.world.node_tree.nodes["Background"].inputs[0].default_value = (
+        0.32,
+        0.41,
+        0.55,
+        1,
+    )
 scene.cycles.seed = 123
 scene.cycles.max_bounces = 2
 scene.view_settings.look = "AgX - Medium High Contrast"
@@ -25,7 +33,8 @@ lamp.data.energy = 4
 lamp.data.angle = 0.05
 lamp.rotation_euler = Vector((0.55, 0.6, -1)).to_track_quat("-Z", "Y").to_euler()
 mat = bpy.data.materials.new("Copper")
-mat.use_nodes = True
+if bpy.app.version < (5, 0, 0):
+    mat.use_nodes = True
 bsdf = mat.node_tree.nodes.get("Principled BSDF")
 bsdf.inputs["Base Color"].default_value = (1, 0.225, 0.035, 1)
 bsdf.inputs["Metallic"].default_value = 0.27
@@ -128,6 +137,8 @@ def build(expr, solver):
         obj = scene.objects["Part"]
     else:
         obj = eval(expr, globals()).bake(solver)
+    # Evaluated Boolean meshes can carry an empty material slot in Blender 5.
+    obj.data.materials.clear()
     obj.data.materials.append(mat)
     mesh = obj.data
     mesh.polygons.foreach_set("use_smooth", [False] * len(mesh.polygons))

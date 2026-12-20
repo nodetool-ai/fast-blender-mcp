@@ -1,4 +1,4 @@
-diagnostics iso warm median ms 158.3
-clay quad warm median ms 149.27
+diagnostics iso warm median ms 141.92
+clay quad warm median ms 135.56
 Plate {'name': 'Plate', 'route': 'profile', 'volume': 23.43813987983335, 'triangles': 276, 'euler': -2}
 PASS

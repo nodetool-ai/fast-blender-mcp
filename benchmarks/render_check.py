@@ -17,7 +17,6 @@ from mcp.client.stdio import stdio_client
 from PIL import Image, ImageChops, ImageStat
 
 output = Path(os.getenv("RENDER_DIR", "render-results"))
-paths = ["EXACT", "FAST", "auto"]
 
 
 def check_images(reference, candidate):
@@ -57,13 +56,17 @@ async def main():
 
         await execute(Path(__file__).with_name("render_scene.py").read_text())
         print(await execute("result=bpy.app.version_string"), flush=True)
+        solvers = await execute(
+            'result=bpy.types.BooleanModifier.bl_rna.properties["solver"].enum_items.keys()'
+        )
+        paths = ["EXACT", *(s for s in solvers if s != "EXACT"), "auto"]
         for name, genus, volume, expr in cases:
             times = {key: [] for key in paths}
             checks = {}
             views = {}
-            for trial in range(7):
+            for trial in range(1 + 2 * len(paths)):
                 await execute(f"frame({name!r}, False)")
-                for key in paths[trial % 3 :] + paths[: trial % 3]:
+                for key in paths[trial % len(paths) :] + paths[: trial % len(paths)]:
                     code = f"result=build({expr!r}, {key!r})"
                     start = time.perf_counter()
                     geo = await execute(code)
@@ -99,7 +102,9 @@ async def main():
                     if key != "EXACT":
                         stats = check_images(views["EXACT"], raw)
                         metrics[view][key] = stats
-                        assert stats["iou"] >= 0.9999 and stats["rgb_mae"] <= 0.001, stats
+                        assert stats["iou"] >= 0.9999 and stats["rgb_mae"] <= 0.001, (
+                            stats
+                        )
             medians = {
                 k: list(map(statistics.median, zip(*rows))) for k, rows in times.items()
             }
