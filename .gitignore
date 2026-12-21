@@ -8,3 +8,4 @@ dist/
 .env
 
 /render-results/
+!examples/scenes/*.blend
