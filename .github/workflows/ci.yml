@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Compile check
+        run: uv run --no-project python -m compileall -q src tests benchmarks
+
+      - name: Build package
+        run: uv build
+
+      - name: Run unit tests (headless, no Blender required)
+        run: |
+          uv venv
+          uv pip install .
+          .venv/bin/python tests/test_gpu.py
+          .venv/bin/python tests/test_optimizer.py
