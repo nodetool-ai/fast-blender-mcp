@@ -306,7 +306,8 @@ def run_trial(
     elif mcp_kind == "rust":
         if rust_bin is None or not rust_bin.is_file():
             raise ValueError("--rust-bin (or RUST_BLENDER_MCP_BIN) is required for --mcp rust")
-        blender_path = shutil.which("blender") or "/opt/homebrew/bin/blender"
+        from fast_blender_mcp.server import find_blender
+        blender_path = find_blender()
         mcp_cmd = str(rust_bin)
         mcp_args = ["--factory-startup", "--blender", blender_path, "--exec", "full"]
         mcp_env = {}

@@ -366,5 +366,9 @@ The worker blocks on stdin between commands. Ordinary edits skip rendering and m
 
 ## License and origin
 
-GPL-2.0-or-later. Extracted from the
+`src/fast_blender_mcp/` is licensed under GPL-2.0-or-later, extracted from the
 [Blender MCP prototype](https://github.com/nodetool-ai/blender/tree/42e5ff5df65a32deb320cbee9f27a5f3f7aafec4/tools/agent_mcp).
+The Canonical 12-task benchmark files under `benchmarks/canonical12/` (excluded
+from the distributed wheel) are adapted with attribution from
+[`wrong-nebula/sculta`](https://github.com/wrong-nebula/sculta) under
+GPL-3.0-or-later.
