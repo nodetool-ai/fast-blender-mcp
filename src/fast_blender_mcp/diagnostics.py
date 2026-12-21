@@ -134,16 +134,8 @@ def sources_for(target, collection):
 
 def preview(mode, view, target, width, samples, collection, device, denoise):
     sheet = mode == "diagnostics" or view == "quad"
-    if mode == "diagnostics" and view == "quad":
-        raise RequestError("Choose one view for diagnostics or one pass for quad")
     if mode not in (*PASSES, "diagnostics") or view not in (*VIEWS, "quad"):
         raise RequestError("Unknown pass or view")
-    if (
-        not (64 <= width <= 2048 and 1 <= samples <= 64)
-        or sheet
-        and (width < 384 or width % 2)
-    ):
-        raise RequestError("Width 64..2048, sheets even and >=384, samples 1..64")
     dg = bpy.context.evaluated_depsgraph_get()
     sources = sources_for(target, collection)
     ids = []

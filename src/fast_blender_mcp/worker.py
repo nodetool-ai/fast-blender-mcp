@@ -16,15 +16,15 @@ with open(os.devnull, "w") as sink:
     os.dup2(sink.fileno(), 1)
 output = Path(os.getenv("BLENDER_OUTPUT", ".")).resolve(strict=True)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from preview_settings import RequestError, cycles_device
+from preview_settings import RequestError, check_preview, cycles_device
 
 scope = {"bpy": bpy, "__name__": "__main__"}
 revision = 0
 
 
 def render(scene, width, samples, device, denoise):
-    if not scene.camera or not (64 <= width <= 2048 and 1 <= samples <= 64):
-        raise RequestError("Need camera, width 64..2048 and samples 1..64")
+    if not scene.camera:
+        raise RequestError("Camera previews need an active scene camera")
     r = scene.render
     height = max(1, round(width * r.resolution_y / r.resolution_x))
     if height > 2048:
@@ -59,6 +59,7 @@ def render(scene, width, samples, device, denoise):
 def _preview(
     scene, mode, view, target, width, samples, collection, device_name, denoise
 ):
+    check_preview(mode, view, target, width, samples, collection)
     with cycles_device(device_name) as device:
         if mode != "camera":
             import diagnostics
@@ -73,14 +74,10 @@ def _preview(
                 device,
                 denoise,
             )
-        if target != "" or collection or view != "iso":
-            raise RequestError(
-                "Select a diagnostic mode to use target, collection or view"
-            )
         return render(scene, width, samples, device, denoise)
 
 
-def _save(name, overwrite):
+def _save_path(name, overwrite):
     path = output / name
     if (
         Path(name).name != name
@@ -95,6 +92,24 @@ def _save(name, overwrite):
             )
         if path.is_symlink() or not path.is_file():
             raise RequestError("Only regular .blend files can be replaced")
+    return path
+
+
+def _forget_home():
+    """Blender's factory file browser stores the home folder in saved files."""
+    home = os.path.normpath(os.path.expanduser("~"))
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                params = getattr(space, "params", None)
+                folder = getattr(params, "directory", None)
+                if folder and os.path.normpath(os.fsdecode(folder)) == home:
+                    params.directory = b"//"
+
+
+def _save(name, overwrite):
+    path = _save_path(name, overwrite)
+    _forget_home()
     if "FINISHED" not in bpy.ops.wm.save_as_mainfile(
         filepath=str(path), check_existing=False
     ):
@@ -108,24 +123,37 @@ def run(q):
         raise RequestError(f"Stale revision. Expected {revision}, got {q['revision']}")
     scene = bpy.context.scene
     if q["op"] == "execute":
+        # Check arguments first, so that a bad one leaves the scene unchanged.
+        preview_args = None
+        if q.get("preview_mode"):
+            preview_args = dict(
+                mode=q["preview_mode"],
+                view=q.get("preview_view", "iso"),
+                target=q.get("preview_target", ""),
+                width=q.get("preview_width", 384),
+                samples=q.get("preview_samples", 1),
+                collection=q.get("preview_collection", ""),
+            )
+            check_preview(**preview_args)
+        if q.get("save"):
+            _save_path(q["save"], q.get("overwrite"))
         revision += 1
         scope.pop("result", None)
         exec(compile(q["code"], "<agent>", "exec"), scope)
         reply = {"result": scope.get("result")}
         if q.get("save"):
             reply["saved"] = _save(q["save"], q.get("overwrite"))
-        if q.get("preview_mode"):
-            reply["preview"] = _preview(
-                bpy.context.scene,
-                q["preview_mode"],
-                q.get("preview_view", "iso"),
-                q.get("preview_target", ""),
-                q.get("preview_width", 384),
-                q.get("preview_samples", 1),
-                q.get("preview_collection", ""),
-                q.get("preview_device", "cpu"),
-                q.get("preview_denoise", False),
-            )
+        if preview_args:
+            try:
+                reply["preview"] = _preview(
+                    bpy.context.scene,
+                    device_name=q.get("preview_device", "cpu"),
+                    denoise=q.get("preview_denoise", False),
+                    **preview_args,
+                )
+            except RequestError as error:
+                # The code already ran. Keep its result and any saved file.
+                reply["preview_error"] = " ".join(str(error).splitlines())
         return reply
     if q["op"] == "inspect":
         if q["name"] and q["name"] not in scene.objects:

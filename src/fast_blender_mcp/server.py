@@ -142,7 +142,8 @@ def execute(
       box(x,y,z) | cylinder(radius, height, segments=32)
       .cut(tool, at=[(x,y,z),...]).commit(name, force_3d=False, location=(0,0,0))
       -> {name, route, volume, triangles, euler, dims, center, boundary_edges, non_manifold_edges, inconsistent_winding_edges}
-    One-shot: pass save="file.blend" (overwrite=True) and/or preview_mode="clay"/"diagnostics"/"camera" (with preview_view/width/samples/target/collection/device/denoise) to build, verify, preview, and save in one call."""
+    One-shot: pass save="file.blend" (overwrite=True) and/or preview_mode="clay"/"diagnostics"/"camera" (with preview_view/width/samples/target/collection/device/denoise) to build, verify, preview, and save in one call.
+    preview_samples 1..64, preview_width 64..2048. Bad arguments are rejected before code runs. preview_error in the reply means the code ran but the preview failed: do not repeat the code."""
     payload = dict(code=code, revision=revision)
     if save:
         payload["save"] = save
@@ -159,7 +160,7 @@ def execute(
             preview_denoise=preview_denoise,
         )
     response = call("execute", **payload)
-    if not preview_mode:
+    if "preview" not in response:
         return response
     image = _assemble_image(response.pop("preview"), preview_width)
     return [json.dumps(response), image]
@@ -189,7 +190,7 @@ def preview(
     """Active camera by default. For fast geometry checks (~80 ms), use mode="clay" with view="quad" or mode="diagnostics" at samples=1; reserve mode="camera" with higher samples/denoise=True (and device="gpu" if available) for final renders.
     Non-camera modes auto-frame visible meshes, one named target, a list of mesh names, or a collection.
     diagnostics shows four passes for one view. quad shows four views for one pass.
-    Use even width >=384 for sheets, ideally 768. Wire shows triangles, red means back-facing."""
+    samples 1..64, width 64..2048. Use even width >=384 for sheets, ideally 768. Wire shows triangles, red means back-facing."""
     response = call(
         "preview",
         width=width,

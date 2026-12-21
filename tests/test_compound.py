@@ -136,6 +136,60 @@ result = box(6, 4, 1).cut(cylinder(0.3, 2), [(-1, 0, 0), (1, 0, 0)]).commit(
             )
             assert dup.isError and "overwrite=True" in dup.content[0].text
 
+            # Bad arguments must be rejected before the code runs
+            async def revision():
+                state = await client.call_tool("inspect_scene", {})
+                return json.loads(state.content[0].text)["revision"]
+
+            before = await revision()
+            for bad, hint in (
+                ({"preview_mode": "camera", "preview_samples": 65}, "samples 1..64"),
+                ({"preview_mode": "clay", "preview_width": 4096}, "width 64..2048"),
+                ({"preview_mode": "clay", "preview_view": "quad", "preview_width": 385}, "even width"),
+                ({"preview_mode": "camera", "preview_target": "Bracket"}, "diagnostic mode"),
+                ({"save": "nested/bad.blend"}, "basename"),
+                ({"save": "oneshot.blend"}, "overwrite=True"),
+            ):
+                reply = await client.call_tool(
+                    "execute", {"code": "bpy.data.meshes.new('MustNotExist')", **bad}
+                )
+                assert reply.isError and hint in reply.content[0].text, (bad, reply.content[0].text)
+            assert await revision() == before
+            check = await client.call_tool(
+                "execute", {"code": "result = 'MustNotExist' in bpy.data.meshes"}
+            )
+            assert json.loads(check.content[0].text)["result"] is False
+
+            # A preview that fails after the code ran keeps the result and the saved file
+            late = await client.call_tool(
+                "execute",
+                {
+                    "code": "result = 'kept'",
+                    "save": "late.blend",
+                    "preview_mode": "clay",
+                    "preview_target": "Missing",
+                },
+            )
+            assert not late.isError, late.content[0].text
+            late_data = json.loads(late.content[0].text)
+            assert late_data["result"] == "kept" and "Missing" in late_data["preview_error"]
+            assert Path(late_data["saved"]["path"]).is_file()
+
+            # Saved projects must not contain the home folder
+            # The earlier saves cleaned the session. Write an uncompressed copy to read its bytes.
+            copy = str(Path(tmp) / "private.blend")
+            private = await client.call_tool(
+                "execute",
+                {
+                    "code": f"bpy.ops.wm.save_as_mainfile(filepath={copy!r}, copy=True, compress=False)"
+                },
+            )
+            assert not private.isError, private.content[0].text
+            data = (Path(tmp) / "private.blend").read_bytes()
+            assert data.startswith(b"BLENDER")
+            home = os.fsencode(os.path.expanduser("~"))
+            assert home not in data.replace(os.fsencode(str(Path(tmp).resolve())), b"")
+
             print("PASS")
 
 

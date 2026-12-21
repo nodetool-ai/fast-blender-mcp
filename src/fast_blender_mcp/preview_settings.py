@@ -10,6 +10,26 @@ class RequestError(ValueError):
     """Expected request failure safe to display without a worker traceback."""
 
 
+def check_preview(mode, view, target, width, samples, collection):
+    """Reject bad arguments up front, before any agent code runs."""
+    if not 1 <= samples <= 64:
+        raise RequestError(
+            f"Need samples 1..64, got {samples}. Add denoise for a cleaner image"
+        )
+    if not 64 <= width <= 2048:
+        raise RequestError(f"Need width 64..2048, got {width}")
+    if mode == "camera":
+        if target != "" or collection or view != "iso":
+            raise RequestError(
+                "Select a diagnostic mode to use target, collection or view"
+            )
+        return
+    if mode == "diagnostics" and view == "quad":
+        raise RequestError("Choose one view for diagnostics or one pass for quad")
+    if (mode == "diagnostics" or view == "quad") and (width < 384 or width % 2):
+        raise RequestError(f"Sheets need an even width 384..2048, got {width}")
+
+
 @contextmanager
 def cycles_device(device):
     if device == "cpu":
