@@ -80,19 +80,40 @@ class Prism:
             mesh.update(calc_edges=True)
             bm.from_mesh(mesh)
             volume = bm.calc_volume(signed=True)
-            if not all(
-                e.is_contiguous and e.is_manifold for e in bm.edges
-            ) or not math.isclose(volume, solid.volume(), rel_tol=1e-5):
+            boundary_edges = 0
+            non_manifold_edges = 0
+            inconsistent_winding_edges = 0
+            for e in bm.edges:
+                n_faces = len(e.link_faces)
+                if n_faces == 1:
+                    boundary_edges += 1
+                if not e.is_manifold:
+                    non_manifold_edges += 1
+                if n_faces == 2 and not e.is_contiguous:
+                    inconsistent_winding_edges += 1
+            if (
+                non_manifold_edges
+                or inconsistent_winding_edges
+                or not math.isclose(volume, solid.volume(), rel_tol=1e-5)
+            ):
                 raise ValueError("Blender mesh conversion failed validation")
+            lo = verts.min(axis=0).astype(float)
+            hi = verts.max(axis=0).astype(float)
             obj = bpy.data.objects.new(name, mesh)
             obj.location = location
             bpy.context.scene.collection.objects.link(obj)
+            loc = np.asarray(obj.location, dtype=float)
             return dict(
                 name=obj.name,
                 route=route,
                 volume=volume,
                 triangles=len(faces),
                 euler=len(bm.verts) - len(bm.edges) + len(bm.faces),
+                dims=(hi - lo).tolist(),
+                center=((lo + hi) * 0.5 + loc).tolist(),
+                boundary_edges=boundary_edges,
+                non_manifold_edges=non_manifold_edges,
+                inconsistent_winding_edges=inconsistent_winding_edges,
             )
         except Exception:
             if obj is not None:

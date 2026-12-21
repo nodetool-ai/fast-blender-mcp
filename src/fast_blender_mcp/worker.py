@@ -56,6 +56,52 @@ def render(scene, width, samples, device, denoise):
                 setattr(obj, key, value)
 
 
+def _preview(
+    scene, mode, view, target, width, samples, collection, device_name, denoise
+):
+    with cycles_device(device_name) as device:
+        if mode != "camera":
+            import diagnostics
+
+            return diagnostics.preview(
+                mode,
+                view,
+                target,
+                width,
+                samples,
+                collection,
+                device,
+                denoise,
+            )
+        if target != "" or collection or view != "iso":
+            raise RequestError(
+                "Select a diagnostic mode to use target, collection or view"
+            )
+        return render(scene, width, samples, device, denoise)
+
+
+def _save(name, overwrite):
+    path = output / name
+    if (
+        Path(name).name != name
+        or path.suffix != ".blend"
+        or any(c in name for c in ("\\", ":", "\x00"))
+    ):
+        raise RequestError("Choose a .blend basename without a directory")
+    if os.path.lexists(path):
+        if overwrite is not True:
+            raise RequestError(
+                f"{name!r} exists. Choose another filename or pass overwrite=True"
+            )
+        if path.is_symlink() or not path.is_file():
+            raise RequestError("Only regular .blend files can be replaced")
+    if "FINISHED" not in bpy.ops.wm.save_as_mainfile(
+        filepath=str(path), check_existing=False
+    ):
+        raise RuntimeError("Save failed")
+    return {"path": str(path), "bytes": path.stat().st_size}
+
+
 def run(q):
     global revision
     if q.get("revision") not in (None, revision):
@@ -65,7 +111,22 @@ def run(q):
         revision += 1
         scope.pop("result", None)
         exec(compile(q["code"], "<agent>", "exec"), scope)
-        return {"result": scope.get("result")}
+        reply = {"result": scope.get("result")}
+        if q.get("save"):
+            reply["saved"] = _save(q["save"], q.get("overwrite"))
+        if q.get("preview_mode"):
+            reply["preview"] = _preview(
+                bpy.context.scene,
+                q["preview_mode"],
+                q.get("preview_view", "iso"),
+                q.get("preview_target", ""),
+                q.get("preview_width", 384),
+                q.get("preview_samples", 1),
+                q.get("preview_collection", ""),
+                q.get("preview_device", "cpu"),
+                q.get("preview_denoise", False),
+            )
+        return reply
     if q["op"] == "inspect":
         if q["name"] and q["name"] not in scene.objects:
             raise RequestError(f"Unknown object {q['name']!r}")
@@ -107,46 +168,19 @@ def run(q):
             ],
         }
     if q["op"] == "preview":
-        with cycles_device(q["device"]) as device:
-            if q["mode"] != "camera":
-                import diagnostics
-
-                return diagnostics.preview(
-                    q["mode"],
-                    q["view"],
-                    q["target"],
-                    q["width"],
-                    q["samples"],
-                    q["collection"],
-                    device,
-                    q["denoise"],
-                )
-            if q["target"] != "" or q["collection"] or q["view"] != "iso":
-                raise RequestError(
-                    "Select a diagnostic mode to use target, collection or view"
-                )
-            return render(scene, q["width"], q["samples"], device, q["denoise"])
+        return _preview(
+            scene,
+            q["mode"],
+            q["view"],
+            q["target"],
+            q["width"],
+            q["samples"],
+            q["collection"],
+            q["device"],
+            q["denoise"],
+        )
     if q["op"] == "save":
-        name = q["filename"]
-        path = output / name
-        if (
-            Path(name).name != name
-            or path.suffix != ".blend"
-            or any(c in name for c in ("\\", ":", "\x00"))
-        ):
-            raise RequestError("Choose a .blend basename without a directory")
-        if os.path.lexists(path):
-            if q.get("overwrite") is not True:
-                raise RequestError(
-                    f"{name!r} exists. Choose another filename or pass overwrite=True"
-                )
-            if path.is_symlink() or not path.is_file():
-                raise RequestError("Only regular .blend files can be replaced")
-        if "FINISHED" not in bpy.ops.wm.save_as_mainfile(
-            filepath=str(path), check_existing=False
-        ):
-            raise RuntimeError("Save failed")
-        return {"path": str(path), "bytes": path.stat().st_size}
+        return _save(q["filename"], q.get("overwrite"))
     raise RequestError("Unknown request")
 
 

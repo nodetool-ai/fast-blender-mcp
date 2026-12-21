@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="620" viewBox="0 0 1040 620" role="img" aria-labelledby="title">
+<title id="title">Agentic MCP comparison: wall time and total tokens, lower is better</title>
+<rect width="1040" height="620" rx="14" fill="#141e2a"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#f3f6fa">
+  <text x="34" y="46" font-size="24" font-weight="bold">Agentic MCP Benchmarks (lower is better)</text>
+  <g font-size="16">
+    <circle cx="34" cy="76" r="6" fill="#ff8644"/><text x="48" y="81">Fast Blender MCP (4 tools, 4.5 KB)</text>
+    <circle cx="348" cy="76" r="6" fill="#91b3da"/><text x="362" y="81">rust-blender-mcp 0.6 (21 tools, 81 KB)</text>
+    <circle cx="696" cy="76" r="6" fill="#6c7e93"/><text x="710" y="81">Stock blender-mcp 2.6 (13 tools, 29 KB)</text>
+  </g>
+  <path d="M34 98H1006" stroke="#304050"/>
+
+  <!-- Section 1: desk_lamp wall time -->
+  <text x="34" y="130" font-size="19" font-weight="bold" fill="#c7d5e5">Realistic Blender Scene · desk_lamp (5-axis score 100/100) — End-to-end wall time (s)</text>
+
+  <text x="34" y="182" font-size="18">Codex CLI</text>
+  <rect x="210" y="148" width="206.9" height="20" rx="4" fill="#ff8644"/><text x="427" y="164" font-size="16">73.9 s · 2 calls · 105k tok</text>
+  <rect x="210" y="174" width="232.7" height="20" rx="4" fill="#91b3da"/><text x="453" y="190" font-size="16">83.1 s · 2 calls · 109k tok</text>
+  <rect x="210" y="200" width="371.6" height="20" rx="4" fill="#6c7e93"/><text x="592" y="216" font-size="16">132.7 s · 5 calls · 148k tok</text>
+
+  <path d="M34 234H1006" stroke="#223040"/>
+  <text x="34" y="286" font-size="18">Antigravity CLI</text>
+  <text x="34" y="308" font-size="15" fill="#91a4b8">(agy)</text>
+  <rect x="210" y="250" width="299.9" height="20" rx="4" fill="#ff8644"/><text x="520" y="266" font-size="16">107.1 s · 2 calls · 53k tok</text>
+  <rect x="210" y="276" width="437.1" height="20" rx="4" fill="#91b3da"/><text x="657" y="292" font-size="16">156.1 s · 6 calls · 77k tok</text>
+  <rect x="210" y="302" width="560.0" height="20" rx="4" fill="#6c7e93" fill-opacity="0.45" stroke="#6c7e93" stroke-dasharray="6,4"/><text x="780" y="318" font-size="16" fill="#ff9d8f">&gt;300 s timeout (GUI hang)</text>
+
+  <path d="M34 344H1006" stroke="#304050"/>
+
+  <!-- Section 2: 37-hole MountingFlange tokens -->
+  <text x="34" y="376" font-size="19" font-weight="bold" fill="#c7d5e5">37-Hole MountingFlange CAD Task — Total agent tokens (k) &amp; wall time</text>
+  <g font-size="15">
+    <circle cx="770" cy="371" r="6" fill="#52c4a0"/><text x="784" y="376" fill="#c7d5e5">Sculta 0.4.7 (CAD-only)</text>
+  </g>
+
+  <text x="34" y="422" font-size="17">Sculta 0.4.7</text>
+  <rect x="250" y="404" width="188.6" height="24" rx="4" fill="#52c4a0"/><text x="450" y="422" font-size="17">144k tok · 60 s · 3 calls</text>
+
+  <text x="34" y="466" font-size="17">Fast Blender (v0.1.3)</text>
+  <rect x="250" y="448" width="231.6" height="24" rx="4" fill="#ff8644"/><text x="493" y="466" font-size="17">177k tok · 79 s · 3 calls</text>
+
+  <text x="34" y="510" font-size="17" fill="#91a4b8">Fast Blender (before)</text>
+  <rect x="250" y="492" width="323.5" height="24" rx="4" fill="#ff8644" fill-opacity="0.45"/><text x="585" y="510" font-size="17" fill="#c7d5e5">248k tok · 110 s · 9 calls</text>
+
+  <text x="34" y="554" font-size="17">Stock blender-mcp</text>
+  <rect x="250" y="536" width="550.0" height="24" rx="4" fill="#6c7e93"/><text x="812" y="554" font-size="17">421k tok · 133 s · 7 calls</text>
+
+  <text x="34" y="598" font-size="14" fill="#8ea1b5">Measured on macOS arm64 with Blender 5.2.1 LTS. All passing runs verified 100% manifold and exact geometry.</text>
+</g>
+</svg>

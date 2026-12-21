@@ -229,6 +229,61 @@ includes image assembly and transport. No model is involved.
 
 The GPU test checks the unavailable-device error on CPU hosts. The separate unit test simulates device selection and restoration. Hardware rendering still needs a compatible GPU.
 
+### Agentic MCP benchmarks (`codex` & `agy`)
+
+End-to-end tool-using agent evaluations comparing **Fast Blender MCP** (4 tools, 4.5 KB schema, pre-warmed headless worker, single-shot compound `execute` with inline `save` + `preview`) against **rust-blender-mcp 0.6.0** (21 tools, 81.1 KB schema), **stock `blender-mcp` 2.6.7** (13 tools, 29.4 KB schema), and **Sculta 0.4.7** (CAD-only) on macOS arm64 with Blender 5.2.1 LTS.
+
+![Agentic MCP benchmark comparison of wall time and total tokens across Fast Blender MCP, rust-blender-mcp, stock blender-mcp, and Sculta](docs/images/mcp_comparison.svg)
+
+#### 1. Realistic Blender scene (`desk_lamp` — 5-axis verification score / 100)
+
+Scored independently in a fresh headless Blender process on **scene hygiene (20)**, **geometry & topology (25)**, **PBR materials (20)**, **Cycles camera framing & lighting (20)**, and **editable `.blend` integrity (15)**.
+
+![Verified Cycles renders of the desk_lamp scene built via Fast Blender MCP by Codex CLI and Antigravity CLI](docs/images/desk_lamp_eval.jpg)
+
+| MCP Server | Tools / Schema | Agent | Status | Score | Wall Time | MCP Calls | MCP Time | Total Tokens |
+| --- | --- | --- | :---: | ---: | ---: | ---: | ---: | ---: |
+| **Fast Blender MCP** | **4 / 4.5 KB** | `codex` | **PASS** | **100.0** | **73.9 s** | **2** | 5,259 ms | **104,617** |
+| `rust-blender-mcp` 0.6.0 | 21 / 81.1 KB | `codex` | PASS | 100.0 | 83.1 s | 2 | **1,032 ms** | 108,514 |
+| Stock `blender-mcp` 2.6.7 | 13 / 29.4 KB | `codex` | PASS | 100.0 | 132.7 s | 5 | 1,734 ms | 148,037 |
+| **Fast Blender MCP** | **4 / 4.5 KB** | `agy` | **PASS** | **100.0** | **107.1 s** | **2** | 1,347 ms | **52,685** |
+| `rust-blender-mcp` 0.6.0 | 21 / 81.1 KB | `agy` | PASS | 100.0 | 156.1 s | 6 | **1,311 ms** | 76,612 |
+| Stock `blender-mcp` 2.6.7 | 13 / 29.4 KB | `agy` | TIMEOUT | 100.0\* | >300 s | 4+ | 1,334 ms+ | — |
+
+*\*Stock `blender-mcp` + `agy` saved `desk_lamp.blend` (100/100 offline) before hanging on a GUI viewport `look` call.*
+
+#### 2. 37-hole `MountingFlange` CAD task (4-way comparison)
+
+| MCP Server | Planner Turns | MCP Calls | End-to-End Wall Time | Total Tokens | Accuracy (Euler `-72`, 37/37 holes) |
+| --- | ---: | ---: | ---: | ---: | :---: |
+| `sculta-mcp` 0.4.7 *(CAD-only)* | **7** | **3** | **60 s** | **144,339** | 100% (`0.007%` vol err) |
+| **Fast Blender MCP** *(optimized)* | **8** | **3** | **79 s** | **177,292** | 100% (`0.045%` vol err) |
+| Fast Blender MCP *(before)* | 11 | 9 | 110 s | 247,602 | 100% (`0.030%` vol err) |
+| Stock `blender-mcp` 2.6.7 | 15 | 7 | 133 s | 421,109 | 100% (`0.030%` vol err) |
+
+#### 3. Canonical 12-task exact-dimension suite
+
+Adapted with attribution from [`wrong-nebula/sculta`](https://github.com/wrong-nebula/sculta) (`GPL-3.0-or-later`) in [benchmarks/canonical12/](benchmarks/canonical12/README.md): **12/12 PASS** with strict topology checks and `Volumetric IoU = 1.0000` across all 12 tasks (**618.9 ms total**, **40.8 ms median** per task including `.glb` export).
+
+<details>
+<summary>Reproduce the agentic Blender &amp; Canonical 12-task evals</summary>
+
+```sh
+# Realistic 6-scene agentic Blender evals (supports --mcp fast|rust|stock and --models codex agy)
+uv run python benchmarks/blender_eval/run_eval.py --mcp fast --models codex agy --tasks desk_lamp --effort low
+
+# Canonical 12-task deterministic verification (trimesh + scipy)
+uv run --no-sync --with trimesh --with scipy --with numpy python benchmarks/canonical12/run_fast_blender_mcp.py
+
+# Canonical 12-task LLM evals with local codex / agy CLIs (no API key required)
+uv run --no-sync --with trimesh --with scipy --with numpy --with tiktoken \
+  python benchmarks/canonical12/eval_fast_blender.py --models codex agy --effort low
+```
+
+See [benchmarks/blender_eval/README.md](benchmarks/blender_eval/README.md) and [benchmarks/canonical12/README.md](benchmarks/canonical12/README.md) for full details.
+
+</details>
+
 ## Accelerated solid modeling
 
 In execute, request a batch explicitly. Existing bpy scripts are unaffected.
