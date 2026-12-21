@@ -66,6 +66,16 @@ preview(mode="diagnostics", target="Rotor", width=768, samples=4)
 preview(mode="clay", view="quad", target="Rotor", width=768, samples=4)
 ```
 
+Preview a subassembly by naming meshes or a collection (including child collections). These selectors apply to diagnostic views. Camera previews use the scene camera.
+
+```python
+preview(mode="clay", target=["Rotor", "Bearing", "Seal"])
+preview(mode="wire", collection="Collection")
+preview(width=768, samples=8, device="gpu", denoise=True)
+```
+
+CPU and no denoising remain the defaults. GPU mode probes Cycles backends on request and reports an error if no compatible device is available. OpenImageDenoise also works on CPU. The worker restores camera render settings and device preferences after each preview. Use the default raw passes for edge and orientation checks.
+
 <details>
 <summary>Reading the passes and checking topology</summary>
 
@@ -76,7 +86,7 @@ wire, orientation or depth individually for a square image. Sheets need an
 even width of 384 to 2048. Each sheet uses four CPU renders in one MCP call.
 
 Auto-framing uses the visible evaluated mesh objects in the current view
-layer, or one named mesh. Curves, unrealized instances and volumes are
+layer, a named mesh, a list of meshes or a collection. Curves, unrealized instances and volumes are
 omitted. A temporary scene holds mesh copies and a camera, then gets
 removed even on errors. Render handlers can still run. The ordinary camera
 preview remains available for full scenes. Red can be intentional on open
@@ -85,6 +95,14 @@ surfaces. Check the named mesh's geometry report for boundary edges
 These checks do not detect self-intersections.
 
 </details>
+
+### Catch shading and winding problems
+
+![Same perforated plate with smooth shading on the left and flat shading on the right](docs/images/shading.jpg)
+
+The same 100-hole mesh appears twice. Smooth shading interpolates normals across the cut edges, making the plate look dented. The solid optimizer now writes flat faces directly. The benchmark and rotor example use that default without correcting it afterwards.
+
+`inspect_scene(name="Rotor", geometry=True)` reports `signed_volume` in evaluated mesh-local units cubed. A negative volume flags reversed winding on a single closed shell. Open meshes, non-manifold edges, inconsistent winding and empty meshes return `null` for volume. Multiple shells can cancel, and object transforms are excluded. Non-mesh objects keep their transforms and report `geometry: null`.
 
 ## Do the renders match?
 
@@ -102,12 +120,12 @@ Median time from sending the modeling code to receiving the angled 512 × 384 PN
 
 | Part | Exact | Float | Manifold | Fast Blender MCP | Speedup vs fastest native solver |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 20 slots and 10 bores | 247.1 ms | 162.5 ms | 168.6 ms | 153.7 ms | 1.06× |
-| 20-hole plate | 250.9 ms | 142.9 ms | 130.5 ms | 114.7 ms | 1.14× |
-| 100-hole plate | 840.2 ms | 426.4 ms | 228.5 ms | 158.2 ms | 1.44× |
-| 72-hole flange | 736.6 ms | 330.4 ms | 210.4 ms | 163.1 ms | 1.29× |
+| 20 slots and 10 bores | 287.4 ms | 205.2 ms | 206.3 ms | 195.7 ms | 1.05× |
+| 20-hole plate | 307.5 ms | 178.7 ms | 172.1 ms | 140.7 ms | 1.22× |
+| 100-hole plate | 982.6 ms | 529.6 ms | 269.9 ms | 200.0 ms | 1.35× |
+| 72-hole flange | 870.9 ms | 403.7 ms | 253.5 ms | 194.9 ms | 1.30× |
 
-On the 100-hole plate, Blender’s Manifold solver built the mesh in 71.5 ms. The optimized recipe took 30.0 ms by cutting the profile before extrusion. Both paths use Cycles for rendering. The smaller difference on the slotted block reflects its partial-depth cuts, which require 3D operations.
+On the 100-hole plate, Blender’s Manifold solver built the mesh in 85.1 ms. The optimized recipe took 35.1 ms by cutting the profile before extrusion. Both paths use Cycles for rendering. The smaller difference on the slotted block reflects its partial-depth cuts, which require 3D operations.
 
 ### Would the test catch a missing hole?
 
@@ -141,15 +159,15 @@ All three native solvers run through the same MCP server. This comparison isolat
 
 | Transform edit | Scene inspection | Camera preview · 384 px | Diagnostic sheet · 768 px |
 | ---: | ---: | ---: | ---: |
-| **1.10 ms** | **1.08 ms** | **22 ms** | **142 ms** |
+| **1.59 ms** | **1.51 ms** | **26.8 ms** | **183 ms** |
 
-Warm median round trips on Linux x86-64 with Blender 5.3.1 and Python 3.12. The first inspection took 440 ms including startup. Timings exclude model inference.
+Warm median round trips on Linux x86-64 with Blender 5.3.1 and Python 3.12. The first inspection took 573 ms including startup. Timings exclude model inference.
 
 ### Solid modeling performance
 
-![Median time in milliseconds for Fast Blender MCP versus Sculta. Slots and bores 9.60 vs 24.27, 20 holes 6.84 vs 34.26, 100 holes 23.80 vs 150.85, flange 21.66 vs 129.34.](docs/images/timings.svg)
+![Median time in milliseconds for Fast Blender MCP versus Sculta. Slots and bores 12.96 vs 31.62, 20 holes 8.90 vs 44.58, 100 holes 29.77 vs 203.16, flange 28.31 vs 169.21.](docs/images/timings.svg)
 
-The 100-hole plate took **23.80 ms** with the optimized recipe and **150.85 ms** with Sculta. These four workloads use explicit batched cuts. Results do not generalize to arbitrary Blender scripts. [Raw timings](benchmarks/solids-linux.jsonl) include the forced 3D baseline.
+The 100-hole plate took **29.77 ms** with the optimized recipe and **203.16 ms** with Sculta. These four workloads use explicit batched cuts. Results do not generalize to arbitrary Blender scripts. [Raw timings](benchmarks/solids-linux.jsonl) include the forced 3D baseline.
 
 <details>
 <summary>Reproduce the measurements and run the integration tests</summary>
@@ -161,9 +179,11 @@ The benchmarks also require Blender on PATH or an explicit BLENDER setting.
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
+python tests/test_gpu.py
 python tests/test_optimizer.py
 python tests/test_diagnostics.py
 python benchmarks/bench.py
+python benchmarks/qa_scenes.py
 ```
 
 `benchmarks/bench.py` exercises the actual stdio client, rejects stale writes and duplicate
@@ -196,6 +216,18 @@ latency checks. The perforated plate test runs by default. Sheet timing uses a b
 includes image assembly and transport. No model is involved.
 
 </details>
+
+### Three regression scenes
+
+[Run the QA scenarios](benchmarks/qa_scenes.py) in three fresh sessions. These are reconstructions from the Windows QA report. The runner prints per-call wall time in milliseconds and checks the results.
+
+| Scene | Regression checks |
+| --- | --- |
+| 127-object stress test | Two 400-hole plates, 84 partial cuts, 120 linked pins, flat shading, pagination and assembly previews |
+| Pavilion | Persistent edits, stale writes, exception recovery, denoising, GPU availability and explicit replacement |
+| Topology | Inside-out cube, open shell, junction, inconsistent winding, evaluated modifiers and invalid targets |
+
+The GPU test checks the unavailable-device error on CPU hosts. The separate unit test simulates device selection and restoration. Hardware rendering still needs a compatible GPU.
 
 ## Accelerated solid modeling
 
@@ -250,7 +282,7 @@ result = {"name": hero.name}
 
 Call preview for a PNG of the active camera. Then execute
 `hero.location.x += 1`, inspect_scene with name Cube and save_blend with
-filename hero.blend. Existing files are refused. Each accepted execution
+filename hero.blend. Existing files are refused by default. To intentionally replace a regular file, use `save_blend(filename="hero.blend", revision=2, overwrite=True)` with the current revision. Symlinks and directories are rejected. Expected worker validation failures are single-line errors. Python script exceptions retain tracebacks. Each accepted execution
 attempt advances revision, including errors. Pass revision to reject stale
 edits. Inspect reports local transforms. Preview uses one Cycles CPU sample
 at width 384 by default and temporarily changes render settings. Complex

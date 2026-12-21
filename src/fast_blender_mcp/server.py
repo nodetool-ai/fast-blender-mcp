@@ -13,6 +13,8 @@ import threading
 from pathlib import Path
 from typing import Literal
 
+from pydantic import StrictBool
+
 from mcp.server.fastmcp import FastMCP, Image
 
 app = FastMCP("Blender Studio", log_level="WARNING")
@@ -32,7 +34,10 @@ def find_blender():
             if path.is_file():
                 return str(path)
     if sys.platform == "win32":
-        folder = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Blender Foundation"
+        folder = (
+            Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
+            / "Blender Foundation"
+        )
         for path in sorted(folder.glob("Blender */blender.exe"), reverse=True):
             if path.is_file():
                 return str(path)
@@ -97,7 +102,7 @@ def execute(code: str, revision: int | None = None) -> dict:
 def inspect_scene(
     name: str = "", offset: int = 0, limit: int = 50, geometry: bool = False
 ) -> dict:
-    """Read scene revision and object transforms. Set name and geometry=True for evaluated mesh counts, boundary, non-manifold and inconsistent winding edges."""
+    """Read scene revision and object transforms. Set name and geometry=True for evaluated mesh counts, boundary, non-manifold and inconsistent winding edges, plus signed local volume for closed meshes. Non-mesh geometry is null."""
     return call("inspect", name=name, offset=offset, limit=limit, geometry=geometry)
 
 
@@ -109,13 +114,25 @@ def preview(
         "camera", "clay", "wire", "orientation", "depth", "diagnostics"
     ] = "camera",
     view: Literal["iso", "front", "right", "top", "quad"] = "iso",
-    target: str = "",
+    target: str | list[str] = "",
+    collection: str = "",
+    device: Literal["cpu", "gpu"] = "cpu",
+    denoise: bool = False,
 ) -> Image:
-    """Active camera by default. Other modes auto-frame visible meshes or one target by name.
+    """Active camera by default. Use device="gpu" for available Cycles hardware and denoise=True for OpenImageDenoise.
+    Other modes auto-frame visible meshes, one named target, a list of mesh names, or a collection.
     diagnostics shows four passes for one view. quad shows four views for one pass.
     Use even width >=384 for sheets, ideally 768. Wire shows triangles, red means back-facing."""
     response = call(
-        "preview", width=width, samples=samples, mode=mode, view=view, target=target
+        "preview",
+        width=width,
+        samples=samples,
+        mode=mode,
+        view=view,
+        target=target,
+        collection=collection,
+        device=device,
+        denoise=denoise,
     )
     if "png" in response:
         return Image(data=base64.b64decode(response["png"]), format="png")
@@ -138,9 +155,11 @@ def preview(
 
 
 @app.tool()
-def save_blend(filename: str, revision: int | None = None) -> dict:
-    """Save an editable project under a new .blend filename in BLENDER_OUTPUT."""
-    return call("save", filename=filename, revision=revision)
+def save_blend(
+    filename: str, revision: int | None = None, overwrite: StrictBool = False
+) -> dict:
+    """Save a .blend file in BLENDER_OUTPUT. Pass overwrite=True only to replace an existing regular file."""
+    return call("save", filename=filename, revision=revision, overwrite=overwrite)
 
 
 def main():

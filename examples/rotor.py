@@ -28,8 +28,6 @@ def finish(obj, color, metal, width):
     shader.inputs["Roughness"].default_value = 0.29
     obj.data.materials.append(mat)
     if not width and obj.name != "Plane":
-        for face in obj.data.polygons:
-            face.use_smooth = False
         rounded = mat.node_tree.nodes.new("ShaderNodeBevel")
         rounded.inputs["Radius"].default_value = 0.017
         mat.node_tree.links.new(rounded.outputs["Normal"], shader.inputs["Normal"])

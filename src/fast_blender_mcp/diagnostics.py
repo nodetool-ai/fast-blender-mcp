@@ -7,6 +7,7 @@ from pathlib import Path
 
 import bmesh
 import bpy
+from preview_settings import RequestError
 from mathutils import Vector
 
 VIEWS = {"iso": (1, -1, 0.8), "front": (0, -1, 0), "right": (1, 0, 0), "top": (0, 0, 1)}
@@ -20,22 +21,31 @@ PASSES = {
 
 def topology(obj):
     if obj.type != "MESH":
-        raise ValueError("geometry requires a mesh")
+        return None
     ev = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
     bm = bmesh.new()
     try:
         bm.from_mesh(ev.data)
+        boundary = non_manifold = inconsistent = 0
+        for edge in bm.edges:
+            boundary += edge.is_boundary
+            if not edge.is_manifold:
+                non_manifold += 1
+            elif not edge.is_contiguous:
+                inconsistent += 1
+        volume = None
+        if bm.faces and not (non_manifold or inconsistent):
+            volume = bm.calc_volume(signed=True)
         return {
+            "signed_volume": volume,
             "vertices": len(bm.verts),
             "edges": len(bm.edges),
             "faces": len(bm.faces),
             "triangles": len(ev.data.loop_triangles),
             "dimensions": list(ev.dimensions),
-            "boundary_edges": sum(e.is_boundary for e in bm.edges),
-            "non_manifold_edges": sum(not e.is_manifold for e in bm.edges),
-            "inconsistent_winding_edges": sum(
-                e.is_manifold and not e.is_contiguous for e in bm.edges
-            ),
+            "boundary_edges": boundary,
+            "non_manifold_edges": non_manifold,
+            "inconsistent_winding_edges": inconsistent,
         }
     finally:
         bm.free()
@@ -86,24 +96,56 @@ def shader(mat, mode, radius):
     link(color, emission.inputs["Color"])
 
 
-def preview(mode, view, target, width, samples):
+def sources_for(target, collection):
+    scene = bpy.context.scene
+    if collection:
+        if target != "":
+            raise RequestError("Choose target or collection, not both")
+        group = (
+            scene.collection
+            if scene.collection.name == collection
+            else next(
+                (
+                    g
+                    for g in scene.collection.children_recursive
+                    if g.name == collection
+                ),
+                None,
+            )
+        )
+        if group is None:
+            raise RequestError(f"Unknown collection {collection!r}")
+        return [obj for obj in group.all_objects if obj.type == "MESH"]
+    if target == "":
+        return list(bpy.context.visible_objects)
+    names = [target] if isinstance(target, str) else target
+    if not names:
+        raise RequestError("Supply at least one target name")
+    sources = []
+    for name in dict.fromkeys(names):
+        obj = scene.objects.get(name)
+        if obj is None:
+            raise RequestError(f"Unknown target {name!r}")
+        if obj.type != "MESH":
+            raise RequestError(f"Target {name!r} is a {obj.type}, expected MESH")
+        sources.append(obj)
+    return sources
+
+
+def preview(mode, view, target, width, samples, collection, device, denoise):
     sheet = mode == "diagnostics" or view == "quad"
     if mode == "diagnostics" and view == "quad":
-        raise ValueError("Choose one view for diagnostics or one pass for quad")
+        raise RequestError("Choose one view for diagnostics or one pass for quad")
     if mode not in (*PASSES, "diagnostics") or view not in (*VIEWS, "quad"):
-        raise ValueError("Unknown pass or view")
+        raise RequestError("Unknown pass or view")
     if (
         not (64 <= width <= 2048 and 1 <= samples <= 64)
         or sheet
         and (width < 384 or width % 2)
     ):
-        raise ValueError("Width 64..2048, sheets even and >=384, samples 1..64")
+        raise RequestError("Width 64..2048, sheets even and >=384, samples 1..64")
     dg = bpy.context.evaluated_depsgraph_get()
-    sources = (
-        [bpy.context.scene.objects[target]]
-        if target
-        else list(bpy.context.visible_objects)
-    )
+    sources = sources_for(target, collection)
     ids = []
 
     def keep(block):
@@ -141,7 +183,7 @@ def preview(mode, view, target, width, samples):
             mesh.transform(ev.matrix_world)
             points.extend(ev.matrix_world @ Vector(p) for p in ev.bound_box)
         if not points:
-            raise ValueError("No mesh faces to preview")
+            raise RequestError("No mesh faces to preview")
         lo, hi = [Vector([fn(axis) for axis in zip(*points)]) for fn in (min, max)]
         center = (lo + hi) * 0.5
         radius = max((hi - lo).length * 0.5, 0.001)
@@ -154,9 +196,11 @@ def preview(mode, view, target, width, samples):
         lens.clip_end = radius * 8
         render = scene.render
         render.engine = "CYCLES"
-        scene.cycles.device = "CPU"
+        scene.cycles.device = device
         scene.cycles.samples = samples
-        scene.cycles.use_denoising = False
+        scene.cycles.use_denoising = denoise
+        if denoise:
+            scene.cycles.denoiser = "OPENIMAGEDENOISE"
         render.resolution_percentage = 100
         render.resolution_x = render.resolution_y = width // 2 if sheet else width
         render.image_settings.file_format = "PNG"

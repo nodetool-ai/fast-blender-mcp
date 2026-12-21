@@ -141,7 +141,6 @@ def build(expr, solver):
     obj.data.materials.clear()
     obj.data.materials.append(mat)
     mesh = obj.data
-    mesh.polygons.foreach_set("use_smooth", [False] * len(mesh.polygons))
     bm = bmesh.new()
     try:
         bm.from_mesh(mesh)

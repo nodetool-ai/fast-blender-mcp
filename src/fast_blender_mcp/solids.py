@@ -73,6 +73,10 @@ class Prism:
             mesh.polygons.foreach_set(
                 "loop_start", np.arange(0, faces.size, 3, dtype=np.int32)
             )
+            # New mesh faces can default to smooth shading across CAD edges.
+            mesh.polygons.foreach_set(
+                "use_smooth", np.zeros(len(faces), dtype=np.bool_)
+            )
             mesh.update(calc_edges=True)
             bm.from_mesh(mesh)
             volume = bm.calc_volume(signed=True)

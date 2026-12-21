@@ -16,24 +16,26 @@ with open(os.devnull, "w") as sink:
     os.dup2(sink.fileno(), 1)
 output = Path(os.getenv("BLENDER_OUTPUT", ".")).resolve(strict=True)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from preview_settings import RequestError, cycles_device
+
 scope = {"bpy": bpy, "__name__": "__main__"}
 revision = 0
 
 
-def render(scene, width, samples):
+def render(scene, width, samples, device, denoise):
     if not scene.camera or not (64 <= width <= 2048 and 1 <= samples <= 64):
-        raise ValueError("Need camera, width 64..2048 and samples 1..64")
+        raise RequestError("Need camera, width 64..2048 and samples 1..64")
     r = scene.render
     height = max(1, round(width * r.resolution_y / r.resolution_x))
     if height > 2048:
-        raise ValueError("Reduce width for this portrait scene")
+        raise RequestError("Reduce width for this portrait scene")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "preview.png"
         changes = [
             (r, "engine", "CYCLES"),
-            (scene.cycles, "device", "CPU"),
+            (scene.cycles, "device", device),
             (scene.cycles, "samples", samples),
-            (scene.cycles, "use_denoising", False),
+            (scene.cycles, "use_denoising", denoise),
             (r, "resolution_percentage", 100),
             (r, "resolution_x", width),
             (r, "resolution_y", height),
@@ -41,6 +43,8 @@ def render(scene, width, samples):
             (r.image_settings, "file_format", "PNG"),
             (r.image_settings, "compression", 5),
         ]
+        if denoise:
+            changes.append((scene.cycles, "denoiser", "OPENIMAGEDENOISE"))
         previous = [(obj, key, getattr(obj, key)) for obj, key, _ in changes]
         try:
             for obj, key, value in changes:
@@ -55,7 +59,7 @@ def render(scene, width, samples):
 def run(q):
     global revision
     if q.get("revision") not in (None, revision):
-        raise ValueError(f"Stale revision. Current revision is {revision}")
+        raise RequestError(f"Stale revision. Expected {revision}, got {q['revision']}")
     scene = bpy.context.scene
     if q["op"] == "execute":
         revision += 1
@@ -63,16 +67,18 @@ def run(q):
         exec(compile(q["code"], "<agent>", "exec"), scope)
         return {"result": scope.get("result")}
     if q["op"] == "inspect":
+        if q["name"] and q["name"] not in scene.objects:
+            raise RequestError(f"Unknown object {q['name']!r}")
         extra = {}
         if q.get("geometry"):
             from diagnostics import topology
 
             if not q["name"]:
-                raise ValueError("Supply a mesh name for geometry")
+                raise RequestError("Supply an object name for geometry")
             extra["geometry"] = topology(scene.objects[q["name"]])
         start = q["offset"]
         if start < 0 or not 1 <= q["limit"] <= 200:
-            raise ValueError("Need offset >= 0 and limit 1..200")
+            raise RequestError("Need offset >= 0 and limit 1..200")
         objects = (
             [scene.objects[q["name"]]]
             if q["name"]
@@ -101,26 +107,47 @@ def run(q):
             ],
         }
     if q["op"] == "preview":
-        if q.get("mode", "camera") != "camera":
-            import diagnostics
+        with cycles_device(q["device"]) as device:
+            if q["mode"] != "camera":
+                import diagnostics
 
-            return diagnostics.preview(
-                q["mode"], q["view"], q["target"], q["width"], q["samples"]
-            )
-        if q.get("target") or q.get("view", "iso") != "iso":
-            raise ValueError("Select a diagnostic mode to use target or view")
-        return render(scene, q["width"], q["samples"])
+                return diagnostics.preview(
+                    q["mode"],
+                    q["view"],
+                    q["target"],
+                    q["width"],
+                    q["samples"],
+                    q["collection"],
+                    device,
+                    q["denoise"],
+                )
+            if q["target"] != "" or q["collection"] or q["view"] != "iso":
+                raise RequestError(
+                    "Select a diagnostic mode to use target, collection or view"
+                )
+            return render(scene, q["width"], q["samples"], device, q["denoise"])
     if q["op"] == "save":
         name = q["filename"]
         path = output / name
-        if Path(name).name != name or path.suffix != ".blend" or os.path.lexists(path):
-            raise ValueError("Choose a new .blend basename")
+        if (
+            Path(name).name != name
+            or path.suffix != ".blend"
+            or any(c in name for c in ("\\", ":", "\x00"))
+        ):
+            raise RequestError("Choose a .blend basename without a directory")
+        if os.path.lexists(path):
+            if q.get("overwrite") is not True:
+                raise RequestError(
+                    f"{name!r} exists. Choose another filename or pass overwrite=True"
+                )
+            if path.is_symlink() or not path.is_file():
+                raise RequestError("Only regular .blend files can be replaced")
         if "FINISHED" not in bpy.ops.wm.save_as_mainfile(
             filepath=str(path), check_existing=False
         ):
             raise RuntimeError("Save failed")
         return {"path": str(path), "bytes": path.stat().st_size}
-    raise ValueError("Unknown request")
+    raise RequestError("Unknown request")
 
 
 for line in sys.stdin:
@@ -133,6 +160,9 @@ for line in sys.stdin:
             ),
             allow_nan=False,
         )
+    except RequestError as error:
+        message = " ".join(str(error).splitlines())
+        reply = json.dumps({"error": f"Revision {revision}: {message}"})
     except Exception:
         reply = json.dumps(
             {"error": f"Revision {revision}\n" + traceback.format_exc(limit=4)}
