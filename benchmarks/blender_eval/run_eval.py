@@ -443,7 +443,7 @@ def main() -> int:
     parser.add_argument("--mcp", choices=["fast", "stock", "rust"], default="fast", help="MCP server under test (fast, stock, or rust).")
     parser.add_argument("--stock-repo", default=os.environ.get("BLENDER_MCP_REPO", ""), help="Path to cloned ahujasid/blender-mcp repo (for --mcp stock).")
     parser.add_argument("--rust-bin", default=os.environ.get("RUST_BLENDER_MCP_BIN", ""), help="Path to rust-blender-mcp binary (for --mcp rust).")
-    parser.add_argument("--models", nargs="+", default=["codex", "agy"], help="Agent specs (codex, codex:<model>, agy, agy:<model>).")
+    parser.add_argument("--models", nargs="+", default=["codex:gpt-6.3-astra", "agy:Gemini Neon (Medium)"], help="Agent specs (codex, codex:<model>, agy, agy:<model>).")
     parser.add_argument("--tasks", nargs="+", default=None, help=f"Subset of tasks: {', '.join(TASK_BY_ID.keys())}")
     parser.add_argument("--effort", default="low", help="Reasoning effort (none|low|medium|high).")
     parser.add_argument("--timeout", type=int, default=300, help="Per-task agent timeout in seconds.")

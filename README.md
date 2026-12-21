@@ -229,9 +229,9 @@ includes image assembly and transport. No model is involved.
 
 The GPU test checks the unavailable-device error on CPU hosts. The separate unit test simulates device selection and restoration. Hardware rendering still needs a compatible GPU.
 
-### Agentic MCP benchmarks (`codex` & `agy`)
+### Agentic MCP benchmarks (`codex` / `gpt-6.3-astra` & `agy` / Gemini Neon)
 
-End-to-end tool-using agent evaluations comparing **Fast Blender MCP** (4 tools, 4.5 KB schema, pre-warmed headless worker, single-shot compound `execute` with inline `save` + `preview`) against **rust-blender-mcp 0.6.0** (21 tools, 81.1 KB schema), **stock `blender-mcp` 2.6.7** (13 tools, 29.4 KB schema), and **Sculta 0.4.7** (CAD-only) on macOS arm64 with Blender 5.2.1 LTS.
+End-to-end tool-using agent evaluations comparing **Fast Blender MCP** (4 tools, 4.5 KB schema, pre-warmed headless worker, single-shot compound `execute` with inline `save` + `preview`) against **rust-blender-mcp 0.6.0** (21 tools, 81.1 KB schema), **stock `blender-mcp` 2.6.7** (13 tools, 29.4 KB schema), and **Sculta 0.4.7** (CAD-only) on macOS arm64 with Blender 5.2.1 LTS. Runs use **Codex CLI (`gpt-6.3-astra`, reasoning effort `low`)** and **Antigravity CLI (`agy`, Gemini Neon, reasoning effort `low`)**.
 
 ![Agentic MCP benchmark comparison of wall time and total tokens across Fast Blender MCP, rust-blender-mcp, stock blender-mcp, and Sculta](docs/images/mcp_comparison.svg)
 
@@ -239,20 +239,20 @@ End-to-end tool-using agent evaluations comparing **Fast Blender MCP** (4 tools,
 
 Scored independently in a fresh headless Blender process on **scene hygiene (20)**, **geometry & topology (25)**, **PBR materials (20)**, **Cycles camera framing & lighting (20)**, and **editable `.blend` integrity (15)**.
 
-![Verified Cycles renders of the desk_lamp scene built via Fast Blender MCP by Codex CLI and Antigravity CLI](docs/images/desk_lamp_eval.jpg)
+![Verified Cycles renders of the desk_lamp scene built via Fast Blender MCP by Codex CLI (gpt-6.3-astra) and Antigravity CLI (Gemini Neon)](docs/images/desk_lamp_eval.jpg)
 
-| MCP Server | Tools / Schema | Agent | Status | Score | Wall Time | MCP Calls | MCP Time | Total Tokens |
+| MCP Server | Tools / Schema | Agent (Model) | Status | Score | Wall Time | MCP Calls | MCP Time | Total Tokens |
 | --- | --- | --- | :---: | ---: | ---: | ---: | ---: | ---: |
-| **Fast Blender MCP** | **4 / 4.5 KB** | `codex` | **PASS** | **100.0** | **73.9 s** | **2** | 5,259 ms | **104,617** |
-| `rust-blender-mcp` 0.6.0 | 21 / 81.1 KB | `codex` | PASS | 100.0 | 83.1 s | 2 | **1,032 ms** | 108,514 |
-| Stock `blender-mcp` 2.6.7 | 13 / 29.4 KB | `codex` | PASS | 100.0 | 132.7 s | 5 | 1,734 ms | 148,037 |
-| **Fast Blender MCP** | **4 / 4.5 KB** | `agy` | **PASS** | **100.0** | **107.1 s** | **2** | 1,347 ms | **52,685** |
-| `rust-blender-mcp` 0.6.0 | 21 / 81.1 KB | `agy` | PASS | 100.0 | 156.1 s | 6 | **1,311 ms** | 76,612 |
-| Stock `blender-mcp` 2.6.7 | 13 / 29.4 KB | `agy` | TIMEOUT | 100.0\* | >300 s | 4+ | 1,334 ms+ | — |
+| **Fast Blender MCP** | **4 / 4.5 KB** | `codex` (`gpt-6.3-astra`) | **PASS** | **100.0** | **73.9 s** | **2** | 5,259 ms | **104,617** |
+| `rust-blender-mcp` 0.6.0 | 21 / 81.1 KB | `codex` (`gpt-6.3-astra`) | PASS | 100.0 | 83.1 s | 2 | **1,032 ms** | 108,514 |
+| Stock `blender-mcp` 2.6.7 | 13 / 29.4 KB | `codex` (`gpt-6.3-astra`) | PASS | 100.0 | 132.7 s | 5 | 1,734 ms | 148,037 |
+| **Fast Blender MCP** | **4 / 4.5 KB** | `agy` (Gemini Neon) | **PASS** | **100.0** | **107.1 s** | **2** | 1,347 ms | **52,685** |
+| `rust-blender-mcp` 0.6.0 | 21 / 81.1 KB | `agy` (Gemini Neon) | PASS | 100.0 | 156.1 s | 6 | **1,311 ms** | 76,612 |
+| Stock `blender-mcp` 2.6.7 | 13 / 29.4 KB | `agy` (Gemini Neon) | TIMEOUT | 100.0\* | >300 s | 4+ | 1,334 ms+ | — |
 
-*\*Stock `blender-mcp` + `agy` saved `desk_lamp.blend` (100/100 offline) before hanging on a GUI viewport `look` call.*
+*\*Stock `blender-mcp` + `agy` (Gemini Neon) saved `desk_lamp.blend` (100/100 offline) before hanging on a GUI viewport `look` call.*
 
-#### 2. 37-hole `MountingFlange` CAD task (4-way comparison)
+#### 2. 37-hole `MountingFlange` CAD task (4-way comparison, Gemini Neon)
 
 | MCP Server | Planner Turns | MCP Calls | End-to-End Wall Time | Total Tokens | Accuracy (Euler `-72`, 37/37 holes) |
 | --- | ---: | ---: | ---: | ---: | :---: |
