@@ -40,7 +40,7 @@ removed even on errors. Render handlers can still run. The ordinary camera
 preview remains available for full scenes. Red can be intentional on open
 surfaces. Check the named mesh's geometry report for boundary edges
 (included in non-manifold edges) and inconsistent winding on shared edges.
-These checks do not detect self-intersections.
+Use `inspect_scene(geometry=True, intersections=True)` to check for self-intersections on each mesh in the scene.
 
 </details>
 
@@ -51,3 +51,15 @@ These checks do not detect self-intersections.
 The same 100-hole mesh appears twice. Smooth shading interpolates normals across the cut edges, making the plate look dented. The solid optimizer now writes flat faces directly. The benchmark and rotor example use that default without correcting it afterwards.
 
 `inspect_scene(name="Rotor", geometry=True)` reports `signed_volume` in evaluated mesh-local units cubed. A negative volume flags reversed winding on a single closed shell. Open meshes, non-manifold edges, inconsistent winding and empty meshes return `null` for volume. Multiple shells can cancel, and object transforms are excluded. Non-mesh objects keep their transforms and report `geometry: null`.
+
+## Mesh checks and material colour
+
+With no name, read each object's `geometry` in `objects`. Use `offset` and `limit` (1 to 200 objects per page) to page through larger scenes. A named query keeps the top-level `geometry` field. The optional `self_intersections` count measures unique overlapping triangle pairs within one evaluated mesh. It skips pairs sharing a vertex and ignores overlaps between separate objects. Intentional overlapping shells can count, and zero cannot rule out every kind of contact.
+
+Use `preview(mode="color")` for an auto-framed material render under neutral lighting with the Standard view transform. Lighting and tone mapping in a game engine can differ. Blender shader sockets expect scene-linear RGB. Convert normalised screen sRGB before assigning Base Color, leaving alpha alone.
+
+```python
+from mathutils import Color
+rgb = Color((0.8, 0.4, 0.2)).from_srgb_to_scene_linear()
+shader.inputs["Base Color"].default_value = (*rgb, 1.0)
+```

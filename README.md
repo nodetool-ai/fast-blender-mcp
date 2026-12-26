@@ -31,7 +31,7 @@ An agent made each scene from one prompt. Open the `.blend` files and change any
 ## Quick start
 
 > [!WARNING]
-> Only connect trusted agents. `execute` runs unrestricted Python with your file and network permissions. There is no sandbox, timeout or rollback.
+> Only connect trusted agents. `execute` runs unrestricted Python with your file and network permissions. It runs outside a sandbox. See [session limits and rollback](docs/sessions.md).
 
 **1. Install [Blender](https://www.blender.org/download/) and [uv](https://docs.astral.sh/uv/).**
 
@@ -79,6 +79,8 @@ You get an editable scene in your working directory. This one took Claude Code 3
 
 Tested with Blender 5.3.1 on Linux and Blender 5.2.1 LTS on macOS. The server finds Blender on PATH and in the usual macOS and Windows locations. Set `BLENDER` to an absolute executable path to override this. Set `BLENDER_OUTPUT` to an existing directory to change where scenes are saved.
 
+If Blender is absent, install the server and a compatible Blender wheel in the same Python environment with `pip install fast-blender-mcp bpy`. Point your client at that environment's `fast-blender-mcp` executable. The server uses this fallback when it cannot find Blender and `BLENDER` is unset.
+
 ## Your agent can see what it builds
 
 **Generate → Inspect → Correct → Render**
@@ -100,7 +102,7 @@ It can also check geometry that a normal render hides:
 - **Surface orientation:** flipped faces in red, plus winding errors
 - **Depth:** distance from the camera
 
-These checks do not detect self-intersections. [More about visual checks](docs/visual-checks.md)
+Use `inspect_scene(geometry=True, intersections=True)` to check for self-intersections on each mesh in the scene. [More about visual checks](docs/visual-checks.md)
 
 ## How it works
 
