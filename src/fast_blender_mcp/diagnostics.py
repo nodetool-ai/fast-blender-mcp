@@ -9,6 +9,7 @@ import bmesh
 import bpy
 from preview_settings import RequestError
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 VIEWS = {"iso": (1, -1, 0.8), "front": (0, -1, 0), "right": (1, 0, 0), "top": (0, 0, 1)}
 PASSES = {
@@ -19,7 +20,20 @@ PASSES = {
 }
 
 
-def topology(obj):
+def _crossings(mesh):
+    triangles = [tuple(face.vertices) for face in mesh.loop_triangles]
+    if not triangles:
+        return 0
+    tree = BVHTree.FromPolygons(
+        [v.co for v in mesh.vertices], triangles, all_triangles=True
+    )
+    return sum(
+        1 for a, b in tree.overlap(tree)
+        if a < b and set(triangles[a]).isdisjoint(triangles[b])
+    )
+
+
+def topology(obj, intersections=False):
     if obj.type != "MESH":
         return None
     ev = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
@@ -36,7 +50,7 @@ def topology(obj):
         volume = None
         if bm.faces and not (non_manifold or inconsistent):
             volume = bm.calc_volume(signed=True)
-        return {
+        report = {
             "signed_volume": volume,
             "vertices": len(bm.verts),
             "edges": len(bm.edges),
@@ -47,6 +61,9 @@ def topology(obj):
             "non_manifold_edges": non_manifold,
             "inconsistent_winding_edges": inconsistent,
         }
+        if intersections:
+            report["self_intersections"] = _crossings(ev.data)
+        return report
     finally:
         bm.free()
 
@@ -134,7 +151,7 @@ def sources_for(target, collection):
 
 def preview(mode, view, target, width, samples, collection, device, denoise):
     sheet = mode == "diagnostics" or view == "quad"
-    if mode not in (*PASSES, "diagnostics") or view not in (*VIEWS, "quad"):
+    if mode not in (*PASSES, "diagnostics", "color") or view not in (*VIEWS, "quad"):
         raise RequestError("Unknown pass or view")
     dg = bpy.context.evaluated_depsgraph_get()
     sources = sources_for(target, collection)
@@ -158,7 +175,19 @@ def preview(mode, view, target, width, samples, collection, device, denoise):
                 1,
             )
         scene.view_settings.view_transform = "Standard"
-        mat = keep(bpy.data.materials.new("Inspection"))
+        if mode == "color":
+            scene.world.color = (0.25, 0.25, 0.25)
+            if scene.world.use_nodes:
+                scene.world.node_tree.nodes["Background"].inputs[0].default_value = (
+                    0.25, 0.25, 0.25, 1
+                )
+            sun = keep(bpy.data.lights.new("Studio", "SUN"))
+            sun.energy = 2.5
+            light = keep(bpy.data.objects.new("Studio", sun))
+            light.rotation_euler = Vector((-0.35, 0.65, -1)).to_track_quat("-Z", "Y").to_euler()
+            scene.collection.objects.link(light)
+        else:
+            mat = keep(bpy.data.materials.new("Inspection"))
         points = []
         for src in sources:
             if src.type != "MESH":
@@ -167,8 +196,12 @@ def preview(mode, view, target, width, samples, collection, device, denoise):
             if not ev.data.polygons:
                 continue
             mesh = keep(bpy.data.meshes.new_from_object(ev))
-            mesh.materials.clear()
-            mesh.materials.append(mat)
+            if mode == "color":
+                for index, slot in enumerate(ev.material_slots):
+                    mesh.materials[index] = slot.material
+            else:
+                mesh.materials.clear()
+                mesh.materials.append(mat)
             obj = keep(bpy.data.objects.new("Inspection", mesh))
             scene.collection.objects.link(obj)
             # Bake the full matrix, including shear from parent transforms.
@@ -209,7 +242,8 @@ def preview(mode, view, target, width, samples, collection, device, denoise):
                     radius * 0.01, 2.2 * max(max(abs(p.x), abs(p.y)) for p in local)
                 )
                 for kind in PASSES if mode == "diagnostics" else [mode]:
-                    shader(mat, kind, radius)
+                    if mode != "color":
+                        shader(mat, kind, radius)
                     path = Path(tmp) / f"{angle}-{kind}.png"
                     render.filepath = str(path)
                     if "FINISHED" not in bpy.ops.render.render(

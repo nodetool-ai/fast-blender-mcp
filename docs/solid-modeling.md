@@ -37,3 +37,17 @@ use Blender's Python import path. An explicit `BLENDER_SOLIDS_PATH`
 takes priority and should point to a compatible preinstalled wheel directory.
 
 </details>
+
+## Turning, bending and joining
+
+```python
+from solids import box, cylinder, revolve, tube
+
+body = revolve([(0, 0), (1, 0), (0.7, 2), (0, 2)])
+handle = tube([(0.6, 0, 1.6), (1.5, 0, 1.6), (1.5, 0, 0.4), (0.8, 0, 0.4)], 0.12)
+result = body.join(handle).commit("Vessel")
+drill = cylinder(0.2, 4).rotate((30, 0, 0))
+box(3, 3, 1).cut(drill).commit("Angled", location=(4, 0, 0))
+```
+
+`revolve` takes a polygon of (radius, z) points around Z. `tube` makes a solid round stroke along XYZ points with round joints and ends. Rotation takes XYZ degrees around the origin. Chain the returned solids for 3D operations. For closed operands in Blender's Boolean modifier, try the MANIFOLD solver if EXACT leaves open edges. Verify the evaluated result with `inspect_scene`.
